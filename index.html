@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>图7-60 双横臂悬架运动特性仿真工具</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Microsoft YaHei","PingFang SC",Arial,sans-serif;background:#1c2540;color:#e8edf5;min-height:100vh;font-size:18px}
+
+header{
+  background:linear-gradient(135deg,#0f1a30 0%,#1a2744 100%);
+  color:#fff;padding:22px 36px;
+  border-bottom:5px solid #c0392b;
+}
+header h1{font-size:1.55em;font-weight:700;margin-bottom:6px}
+header p{font-size:1.0em;color:#b0ccdf;line-height:1.6}
+
+.wrap{max-width:1400px;margin:0 auto;padding:20px 24px}
+
+.card{background:#253154;border-radius:10px;box-shadow:0 3px 14px rgba(0,0,0,.35);padding:22px 28px;margin-bottom:18px}
+
+/* ── 参数栏 ── */
+.param-row{display:flex;flex-wrap:wrap;gap:26px;align-items:center}
+.param{display:flex;flex-direction:column;gap:4px}
+.param .lbl{font-size:.85em;color:#8aadcc;letter-spacing:.4px}
+.param .val{font-size:1.1em;font-weight:700;color:#a8d4f5}
+
+/* ── 图例 ── */
+.legend-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.leg-btn{
+  display:flex;align-items:center;gap:9px;
+  padding:9px 18px;border-radius:22px;cursor:pointer;
+  border:2px solid #3a5080;background:#1c3060;
+  font-size:1.0em;transition:all .18s;user-select:none;color:#e0eaf5
+}
+.leg-btn.active{background:#1e3a70;border-color:#6090c0;box-shadow:0 1px 8px rgba(0,0,0,.3)}
+.leg-btn.off{opacity:.35}
+.swatch{border-radius:2px;flex-shrink:0}
+.badge{font-size:.78em;background:#c0392b;color:#fff;padding:3px 8px;border-radius:4px;font-weight:700}
+
+/* ── 图表 ── */
+.charts-row{display:flex;gap:16px}
+.chart-wrap{flex:1;min-width:0}
+.chart-wrap h3{font-size:1.05em;color:#b8d4ee;margin-bottom:10px;text-align:center;font-weight:700}
+.chart-wrap svg{width:100%;height:auto;display:block}
+
+/* ── 分析卡片 ── */
+.analysis-row{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.acard{border-left:5px solid #3a7bd5;padding-left:18px}
+.acard.ok{border-left-color:#27ae60}
+.acard.warn{border-left-color:#e67e22}
+.acard h4{font-size:1.0em;margin-bottom:10px;font-weight:700;color:#c8dff5}
+.acard p{font-size:.95em;color:#b0c8e0;line-height:1.85}
+code{background:#0f1f40;border:1px solid #3a5070;border-radius:4px;padding:2px 7px;font-size:.9em;font-family:monospace;color:#f07070}
+
+/* ── 数据表 ── */
+table{width:100%;border-collapse:collapse;font-size:1.0em;margin-top:14px}
+table th{background:#0f1f40;color:#a8ccee;padding:11px 14px;text-align:center;font-weight:700;font-size:1.0em}
+table td{padding:10px 14px;text-align:center;border-bottom:1px solid #2a3a58;color:#d0e0f0}
+table tr:nth-child(even) td{background:#1e2e50}
+table tr.hl td{background:#2a3a20;font-weight:700;color:#ffe066}
+.star{color:#f5a623}
+
+footer{text-align:center;padding:16px;font-size:.9em;color:#7090b0}
+user-select: none
+</style>
+</head>
+<body>
+
+<header>
+  <h1>图7-60 · 双横臂独立悬架运动特性仿真工具</h1>
+  <p>参考：闵海涛《汽车设计》第6版 §7.5 &nbsp;|&nbsp;
+     上、下横臂长度之比 l₂/l₁ 改变时的悬架运动特性分析（Z–Bᵧ、Z–α、Z–β）</p>
+</header>
+
+<div class="wrap">
+
+<!-- ①参数 -->
+<div class="card">
+  <div class="param-row" id="param-row"></div>
+</div>
+
+<!-- ②图例 -->
+<div class="card">
+  <div style="font-size:.95em;color:#8aadcc;margin-bottom:12px">点击可切换显示 / 隐藏对应曲线：</div>
+  <div class="legend-row" id="legend"></div>
+</div>
+
+<!-- ③图表 -->
+<div class="card">
+  <div class="charts-row">
+    <div class="chart-wrap">
+      <h3>① 轮距变化特性（Z — Bᵧ）</h3>
+      <svg id="svg-by"    viewBox="0 0 340 420"></svg>
+    </div>
+    <div class="chart-wrap">
+      <h3>② 车轮外倾角变化（Z — α）</h3>
+      <svg id="svg-alpha" viewBox="0 0 340 420"></svg>
+    </div>
+    <div class="chart-wrap">
+      <h3>③ 主销内倾角变化（Z — β）</h3>
+      <svg id="svg-beta"  viewBox="0 0 340 420"></svg>
+    </div>
+  </div>
+</div>
+
+<!-- ④分析 -->
+<div class="card">
+  <div class="analysis-row">
+    <div class="acard">
+      <h4>📏 轮距变化 Bᵧ 曲线</h4>
+      <p>
+        Bᵧ 曲线弯曲程度反映轮胎磨损倾向。轮距变化由下横臂弧形轨迹（使轮距减小）
+        与外倾角引起的接地点偏移（使轮距增大）的综合决定。<br><br>
+        当 <strong>l₂/l₁ ≈ 0.6</strong> 时，两种效应近似抵消，Bᵧ 曲线最平缓，
+        轮胎磨损最小。
+      </p>
+    </div>
+    <div class="acard ok">
+      <h4>✅ 外倾角 α 曲线</h4>
+      <p>
+        当 <strong>l₂/l₁ = 1.0</strong> 时，上下横臂等长，内铰点同 Y 坐标，
+        构成平行四边形机构，转向节始终保持竖直，<strong>α 恒等于零</strong>，
+        曲线为竖直直线。<br><br>
+        l₂/l₁ 偏离 1.0 越多，悬架跳动时外倾角变化越剧烈。
+      </p>
+    </div>
+    <div class="acard warn">
+      <h4>⚠ 综合设计建议</h4>
+      <p>
+        • 最小轮距变化 → 取 l₂/l₁ ≈ <strong>0.6</strong><br>
+        • 最小定位角变化 → 取 l₂/l₁ ≈ <strong>1.0</strong><br><br>
+        综合两项要求，<strong>推荐 l₂/l₁ 在 0.6 ~ 1.0 范围内</strong>。
+        根据我国乘用车设计经验，初选时取 <strong>0.65</strong> 为宜。
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- ⑤数据表 -->
+<div class="card">
+  <div style="font-weight:700;margin-bottom:6px;font-size:1.05em;color:#b8d4ee">各比例在 ±80 mm 跳动范围内的参数变化量</div>
+  <table>
+    <thead>
+      <tr>
+        <th>l₂/l₁</th>
+        <th>ΔBᵧ (cm)</th>
+        <th>Δα (°)</th>
+        <th>Δβ (°)</th>
+        <th>轮距变化评价</th>
+        <th>定位参数评价</th>
+      </tr>
+    </thead>
+    <tbody id="tbl-body"></tbody>
+  </table>
+</div>
+
+</div><!-- .wrap -->
+
+<footer>基于《汽车设计》第6版（闵海涛主编）图7-60 · 双横臂独立悬架运动学解析模型（平面2D）</footer>
+
+<script>
+// ============================================================
+//  双横臂独立悬架 (SLA) 运动学求解器
+// ============================================================
+const CFG = {
+  l1:   0.350,
+  hk:   0.120,
+  By0:  0.795,
+  Rw:   0.310,
+  ZA:   0.280,
+  nPts: 201,
+  BETA_BASE: 8.0
+};
+
+function solveSLA(ratio) {
+  const {l1, hk, By0, Rw, ZA, nPts, BETA_BASE} = CFG;
+  const ZC = ZA + hk;
+  const l2 = ratio * l1;
+
+  const YB0 = By0, ZB0 = ZA;
+  const YD0 = By0, ZD0 = ZC;
+
+  const YA = YB0 - l1;
+  const YC = YD0 - l2;
+
+  const alpha0 = 0;
+  const beta0  = 0;
+
+  const res = { By:[], alpha:[], beta:[], Z:[] };
+
+  for (let i = 0; i < nPts; i++) {
+    const dZ = -0.080 + i * 0.160 / (nPts - 1);
+
+    const sinT = dZ / l1;
+    if (Math.abs(sinT) > 1) continue;
+
+    const theta = Math.asin(sinT);
+    const YB = YA + l1 * Math.cos(theta);
+    const ZB = ZA + l1 * Math.sin(theta);
+
+    const dY  = YB - YC;
+    const dZ2 = ZB - ZC;
+    const rhs = l2*l2 - hk*hk + YB*YB - YC*YC + ZB*ZB - ZC*ZC;
+
+    let YD, ZD;
+
+    if (Math.abs(dZ2) > 1e-9) {
+      const p  = rhs / (2 * dZ2);
+      const q  = -dY / dZ2;
+      const a2 = 1 + q * q;
+      const a1 = -2*YC + 2*q*(p - ZC);
+      const a0 = YC*YC + (p - ZC)**2 - l2*l2;
+      const disc = a1*a1 - 4*a2*a0;
+      if (disc < 0) continue;
+
+      const sq = Math.sqrt(disc);
+      const Y1 = (-a1 + sq) / (2*a2);
+      const Y2 = (-a1 - sq) / (2*a2);
+      if (Y1 >= Y2) { YD = Y1; ZD = p + q*Y1; }
+      else           { YD = Y2; ZD = p + q*Y2; }
+    } else {
+      YD = rhs / (2 * dY);
+      const v = l2*l2 - (YD - YC)**2;
+      if (v < 0) continue;
+      ZD = ZC + Math.sqrt(v);
+    }
+
+    const alpha_rad = Math.atan2(YD - YB, ZD - ZB);
+    const By_m = YB - Rw * Math.sin(alpha_rad);
+    const beta_rad = Math.atan2(Math.abs(YD - YB), ZD - ZB);
+    const beta_deg = (beta_rad - beta0) * 180/Math.PI + BETA_BASE;
+
+    res.By.push(By_m * 100);
+    res.alpha.push((alpha_rad - alpha0) * 180/Math.PI);
+    res.beta.push(beta_deg);
+    res.Z.push(dZ * 1000);
+  }
+  return res;
+}
+
+// ============================================================
+//  配置 & 数据预计算
+// ============================================================
+const RATIOS  = [0.4,  0.6,  0.8,  1.0,  1.2 ];
+const COLORS  = ['#4fa3e0','#e74c3c','#2ecc71','#f5a623','#c678dd'];
+const LABELS  = ['l₂/l₁ = 0.4','l₂/l₁ = 0.6','l₂/l₁ = 0.8','l₂/l₁ = 1.0','l₂/l₁ = 1.2'];
+const LWIDTHS = [2.0, 3.2, 2.0, 2.0, 2.0];
+
+const allData = RATIOS.map(r => solveSLA(r));
+let vis = RATIOS.map(() => true);
+
+// ============================================================
+//  SVG 绘图工具
+// ============================================================
+const NS = 'http://www.w3.org/2000/svg';
+const VB = {w:340, h:420};
+const M  = {t:28, r:18, b:56, l:62};
+const CW = VB.w - M.l - M.r;
+const CH = VB.h - M.t - M.b;
+
+function el(tag, attrs, txt){
+  const e = document.createElementNS(NS, tag);
+  for(const [k,v] of Object.entries(attrs)) e.setAttribute(k,v);
+  if(txt !== undefined) e.textContent = txt;
+  return e;
+}
+
+function linScale(dMin, dMax, pMin, pMax){
+  return v => pMin + (v - dMin)/(dMax - dMin)*(pMax - pMin);
+}
+
+function niceStep(range, ticks){
+  const raw = range / ticks;
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const n   = raw / mag;
+  return (n < 1.5) ? mag : (n < 3.5) ? 2*mag : (n < 7.5) ? 5*mag : 10*mag;
+}
+
+function niceBounds(lo, hi, ticks){
+  const step = niceStep(hi - lo || 1, ticks);
+  return {
+    min: Math.floor(lo/step)*step,
+    max: Math.ceil (hi/step)*step,
+    step
+  };
+}
+
+function fmt(v, step){
+  const dec = Math.max(0, -Math.floor(Math.log10(step)));
+  return v.toFixed(dec);
+}
+
+function drawChart(svgId, key, xLabel){
+  const svg = document.getElementById(svgId);
+  svg.innerHTML = '';
+
+  const idxVis = RATIOS.map((_,i)=>i).filter(i=>vis[i]);
+  let xLo = Infinity, xHi = -Infinity;
+  for(const i of idxVis){
+    for(const v of allData[i][key]){
+      if(isFinite(v)){ xLo = Math.min(xLo,v); xHi = Math.max(xHi,v); }
+    }
+  }
+  if(!isFinite(xLo)){ xLo = 0; xHi = 1; }
+
+  const pad = (xHi - xLo)*0.13 + 0.001;
+  const xb  = niceBounds(xLo - pad, xHi + pad, 5);
+  const zb  = {min:-80, max:80, step:20};
+
+  const scX = linScale(xb.min, xb.max, M.l, M.l+CW);
+  const scZ = linScale(zb.min, zb.max, M.t+CH, M.t);
+
+  // Background
+  svg.appendChild(el('rect',{x:0,y:0,width:VB.w,height:VB.h,fill:'#1a2844'}));
+  svg.appendChild(el('rect',{x:M.l,y:M.t,width:CW,height:CH,fill:'#1e3060',stroke:'#3a5080','stroke-width':1.2}));
+
+  // Y grid (Z axis)
+  for(let z = zb.min; z <= zb.max+.001; z += zb.step){
+    const py  = scZ(z);
+    const zero = Math.abs(z) < .001;
+    svg.appendChild(el('line',{
+      x1:M.l, y1:py, x2:M.l+CW, y2:py,
+      stroke: zero ? '#8099bb' : '#2a3f60',
+      'stroke-width': zero ? 1.5 : 0.9,
+      'stroke-dasharray': zero ? '6,3' : ''
+    }));
+    svg.appendChild(el('text',{
+      x:M.l-7, y:py+4.5,
+      'text-anchor':'end','font-size':'13',fill:'#8ab0d8','font-weight': zero ? '700' : '400'
+    }, String(z)));
+  }
+
+  // X grid
+  for(let x = xb.min; x <= xb.max+1e-9; x += xb.step){
+    const px = scX(x);
+    if(px < M.l-1 || px > M.l+CW+1) continue;
+    svg.appendChild(el('line',{
+      x1:px, y1:M.t, x2:px, y2:M.t+CH,
+      stroke:'#2a3f60','stroke-width':0.9
+    }));
+    svg.appendChild(el('text',{
+      x:px, y:M.t+CH+18,
+      'text-anchor':'middle','font-size':'13',fill:'#8ab0d8'
+    }, fmt(x, xb.step)));
+  }
+
+  // Data curves
+  for(let i = RATIOS.length-1; i >= 0; i--){
+    if(!vis[i]) continue;
+    const xArr = allData[i][key];
+    const zArr = allData[i].Z;
+    let d = '', prev = false;
+    for(let k = 0; k < xArr.length; k++){
+      const px = scX(xArr[k]), py = scZ(zArr[k]);
+      if(!isFinite(px)||!isFinite(py)||px<M.l-8||px>M.l+CW+8){ prev=false; continue; }
+      d += (prev ? 'L' : 'M') + px.toFixed(2) + ',' + py.toFixed(2);
+      prev = true;
+    }
+    if(d) svg.appendChild(el('path',{
+      d, fill:'none', stroke:COLORS[i],
+      'stroke-width':LWIDTHS[i],
+      'stroke-linejoin':'round','stroke-linecap':'round'
+    }));
+  }
+
+  // Axes
+  svg.appendChild(el('line',{x1:M.l,y1:M.t,x2:M.l,y2:M.t+CH,stroke:'#88aacc','stroke-width':1.8}));
+  svg.appendChild(el('line',{x1:M.l,y1:M.t+CH,x2:M.l+CW,y2:M.t+CH,stroke:'#88aacc','stroke-width':1.8}));
+
+  // Y axis label
+  const cy = M.t + CH/2;
+  svg.appendChild(el('text',{
+    x:13, y:cy, 'text-anchor':'middle','font-size':'14','font-weight':'700',fill:'#a8c8e8',
+    transform:`rotate(-90,13,${cy})`
+  }, 'Z / mm'));
+
+  // X axis label
+  svg.appendChild(el('text',{
+    x:M.l+CW/2, y:VB.h-8,
+    'text-anchor':'middle','font-size':'14','font-weight':'700',fill:'#a8c8e8'
+  }, xLabel));
+}
+
+function redraw(){
+  drawChart('svg-by',    'By',    'Bᵧ / cm');
+  drawChart('svg-alpha', 'alpha', 'α / (°)');
+  drawChart('svg-beta',  'beta',  'β / (°)');
+}
+
+// ============================================================
+//  图例
+// ============================================================
+function buildLegend(){
+  const ctr = document.getElementById('legend');
+  ctr.innerHTML = '';
+  RATIOS.forEach((r,i)=>{
+    const btn = document.createElement('div');
+    btn.className = 'leg-btn active';
+    btn.innerHTML = `
+      <svg width="36" height="${LWIDTHS[i]*2+6}" style="flex-shrink:0">
+        <line x1="2" y1="${(LWIDTHS[i]*2+6)/2}" x2="34" y2="${(LWIDTHS[i]*2+6)/2}"
+          stroke="${COLORS[i]}" stroke-width="${LWIDTHS[i]}" stroke-linecap="round"/>
+      </svg>
+      <span>${LABELS[i]}</span>
+      ${i===1 ? '<span class="badge">推荐</span>' : ''}
+    `;
+    btn.addEventListener('click',()=>{
+      vis[i] = !vis[i];
+      btn.classList.toggle('active', vis[i]);
+      btn.classList.toggle('off',   !vis[i]);
+      redraw();
+    });
+    ctr.appendChild(btn);
+  });
+}
+
+// ============================================================
+//  参数显示
+// ============================================================
+function buildParams(){
+  const items = [
+    ['下横臂 l₁','350 mm'],
+    ['转向节高度 hₖ','120 mm'],
+    ['静平衡半轮距 Bᵧ₀','79.5 cm'],
+    ['车轮半径 Rw','310 mm'],
+    ['车轮跳动范围','±80 mm'],
+    ['下臂内铰高度 Z_A','280 mm'],
+    ['上臂内铰高度 Z_C','400 mm'],
+  ];
+  const row = document.getElementById('param-row');
+  items.forEach(([l,v])=>{
+    const d = document.createElement('div');
+    d.className = 'param';
+    d.innerHTML = `<span class="lbl">${l}</span><span class="val">${v}</span>`;
+    row.appendChild(d);
+  });
+}
+
+// ============================================================
+//  数据表
+// ============================================================
+function evalBy(delta){
+  if(delta < 0.5)  return '<span class="star">★★★</span> 优秀（≤0.5 cm）';
+  if(delta < 1.5)  return '<span class="star">★★</span> 良好（<1.5 cm）';
+  if(delta < 3.5)  return '<span class="star">★</span> 一般（<3.5 cm）';
+  return '较大（>3.5 cm）';
+}
+function evalAngle(da){
+  if(da < 0.5)  return '<span class="star">★★★</span> 极稳定';
+  if(da < 2.0)  return '<span class="star">★★</span> 良好';
+  if(da < 5.0)  return '<span class="star">★</span> 一般';
+  return '变化较大';
+}
+
+function buildTable(){
+  const tbody = document.getElementById('tbl-body');
+  RATIOS.forEach((r,i)=>{
+    const d = allData[i];
+    const dBy    = (Math.max(...d.By)    - Math.min(...d.By)   ).toFixed(3);
+    const dAlpha = (Math.max(...d.alpha) - Math.min(...d.alpha)).toFixed(3);
+    const dBeta  = (Math.max(...d.beta)  - Math.min(...d.beta) ).toFixed(3);
+    const tr = document.createElement('tr');
+    if(r === 0.6) tr.classList.add('hl');
+    tr.innerHTML = `
+      <td style="color:${COLORS[i]};font-weight:700">${LABELS[i]}</td>
+      <td>${dBy}</td>
+      <td>${dAlpha}</td>
+      <td>${dBeta}</td>
+      <td style="text-align:left">${evalBy(parseFloat(dBy))}</td>
+      <td style="text-align:left">${evalAngle(parseFloat(dAlpha))}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+// ============================================================
+//  初始化
+// ============================================================
+buildParams();
+buildLegend();
+buildTable();
+redraw();
+document.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('keydown', e => {
+if (e.key === 'F12' || 
+(e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'J' || e.key === 'C')) ||
+(e.ctrlKey && e.key === 'U') ||
+(e.ctrlKey && e.key === 'S')) {
+e.preventDefault();
+return false;
+}
+});
+
+</script>
+<script>
+  document.addEventListener('contextmenu', e => e.preventDefault());
+  document.addEventListener('keydown', e => {
+    if (e.key === 'F12' || 
+        (e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'J' || e.key === 'C')) ||
+        (e.ctrlKey && e.key === 'U') ||
+        (e.ctrlKey && e.key === 'S')) {
+      e.preventDefault();
+      return false;
+    }
+  });
+</script>
+
+</body>
+</html>
